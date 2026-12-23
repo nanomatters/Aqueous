@@ -168,6 +168,15 @@ with Fixture() as f:
     target=f.root/'identical.toml';target.write_text(OUTPUTS);f.env['AQUEOUS_OUTPUTS']=str(target)
     fresh=f.call('snapshot');f.call('validate',req|{'expected_generation':fresh['generation']},code='external_change')
 
+# A selector alone carries no display policy. Each override should trigger the warning.
+with Fixture() as f:
+    f.files['outputs'].write_text('')
+    for override in ('', 'tearing = "requested"', 'vrr_cursor_hz = 90', 'mirror_of = "DP-2"'):
+        f.files['wm'].write_text(f'[[output]]\nname = "DP-1"\n{override}\n')
+        warnings = f.call('snapshot')['warnings']
+        inherited = any(w.startswith('Display policy inherited from wm.toml') for w in warnings)
+        assert inherited == bool(override), override
+
 # Duplicate profiles retain occurrence identity; empty identity can inherit an EDID.
 with Fixture() as f:
     f.files['outputs'].write_text(OUTPUTS.replace('name = "travel"','name = "desk"'))
